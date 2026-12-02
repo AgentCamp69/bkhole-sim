@@ -48,6 +48,7 @@ uniform float uDiskTwist;
 uniform float uDiskSharpness;
 uniform float uDiskRotationSpeed;
 uniform float uDiskAsymmetry;
+uniform float uDiskRadialShear;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
@@ -245,10 +246,16 @@ float disk_density(float r, float phi) {
     float c = cos(tw * PI * 2.0);
     float s = sin(tw * PI * 2.0);
     vec3 q_twisted = vec3(q.x * c - q.y * s, q.x * s + q.y * c, q.z);
+    // Apply radial shear: rs > 1 stretches turbulence radially,
+    // rs < 1 compresses it azimuthally
+    float rs = uDiskRadialShear;
+    vec3 q_sheared = q_twisted;
+    q_sheared.x *= rs;
+    q_sheared.y *= rs;
     vec3 warp = vec3(
-        fbm(q_twisted * 0.7 + vec3(2.3, 7.1, 1.9), 3),
-        fbm(q_twisted * 0.7 + vec3(9.4, 3.3, 5.2), 3),
-        fbm(q_twisted * 0.7 + vec3(6.6, 0.4, 8.8), 3)
+        fbm(q_sheared * 0.7 + vec3(2.3, 7.1, 1.9), 3),
+        fbm(q_sheared * 0.7 + vec3(9.4, 3.3, 5.2), 3),
+        fbm(q_sheared * 0.7 + vec3(6.6, 0.4, 8.8), 3)
     );
     float n = fbm(q + 1.35 * warp, uNoiseOctaves);
     float detail = uDiskDetail;
