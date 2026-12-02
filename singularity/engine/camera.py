@@ -45,6 +45,40 @@ class OrbitCamera:
             dtype=float,
         )
 
+    def ks_point(self, r: float, theta: float, phi: float, spin: float = 0.0) -> np.ndarray:
+        """A Boyer–Lindquist point in Cartesian Kerr–Schild coordinates."""
+        st, ct = math.sin(theta), math.cos(theta)
+        cp, sp = math.cos(phi), math.sin(phi)
+        return np.array(
+            [
+                (r * cp - spin * sp) * st,
+                (r * sp + spin * cp) * st,
+                r * ct,
+            ],
+            dtype=float,
+        )
+
+    def world_to_screen(
+        self, point: np.ndarray, spin: float, width: int, height: int
+    ) -> tuple[float, float] | None:
+        """Project a world-space point to pixel coordinates.
+
+        Returns ``None`` when the point falls behind the camera or too close to
+        the image plane.  The projection is the same pinhole used by the shader.
+        """
+        origin = self.world_position(spin)
+        east, north, radial = self.local_basis()
+        rel = np.asarray(point, dtype=float) - origin
+        depth = float(rel @ (-radial))
+        if depth <= 1e-4:
+            return None
+        x = float(rel @ east)
+        y = float(rel @ north)
+        tan_half = math.tan(0.5 * math.radians(self.fov))
+        u = (x / depth) / (tan_half * max(self.aspect, 1e-6))
+        v = (y / depth) / tan_half
+        return ((u * 0.5 + 0.5) * width, (0.5 - v * 0.5) * height)
+
     def local_basis(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Unit Cartesian (east, north, radial) directions at the camera."""
         _, th, ph = self.bl()

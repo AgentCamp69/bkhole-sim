@@ -299,6 +299,17 @@ class SimulationConfig:
         return apply_preset(self, name)
 
 
+def copy_config(target: "SimulationConfig", source: "SimulationConfig") -> None:
+    """Copy every section of ``source`` into ``target`` in place.
+
+    The UI keeps one long-lived config object so that every panel and the
+    renderer see the same state; presets replace the section objects rather
+    than the container.
+    """
+    for f in fields(SimulationConfig):
+        setattr(target, f.name, getattr(source, f.name))
+
+
 def default_config_path() -> Path:
     """Per-user settings location following the XDG convention."""
     import os
