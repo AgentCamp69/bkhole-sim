@@ -164,7 +164,7 @@ vec3 sky_color(vec3 dir) {
 
     // Milky-Way-like band.
     vec3 band_n = normalize(vec3(0.26, -0.58, 0.77));
-    float band = exp(-pow(dot(dir, band_n) / 0.24, 2.0));
+    float band = exp(-pow(dot(dir, band_n) / 0.20, 2.0));
     vec3 band_q = dir * 2.6 + vec3(7.3, 1.1, 3.9);
     float cloud = fbm(band_q, min(uNoiseOctaves, 5));
     float dust = smoothstep(0.42, 0.78, fbm(dir * 6.5 + vec3(2.0, 8.0, 5.0), 4));
@@ -172,7 +172,7 @@ vec3 sky_color(vec3 dir) {
     float core = pow(max(dot(dir, core_dir), 0.0), 18.0);
     vec3 band_col = mix(vec3(0.30, 0.44, 0.78), vec3(1.0, 0.72, 0.42), 0.45 + 0.55 * core);
     col += band * (0.010 + 0.055 * cloud * cloud) * band_col
-         * uMilkyWay * (1.0 - 0.65 * dust) * 1.8;
+         * uMilkyWay * (1.0 - 0.75 * dust) * 0.95;
     col += core * band * vec3(0.30, 0.20, 0.09) * uMilkyWay;
 
     // Faint emission nebulae.
@@ -231,8 +231,10 @@ float disk_density(float r, float phi) {
     float phase = phi - omega * uDiskTime;
     // Sample the noise at a fixed *physical* scale, so the inner disk resolves
     // into fine sheared filaments instead of one smooth swirl per quadrant.
-    vec3 q = vec3(cos(phase), sin(phase), 0.0) * (0.62 * r)
-           + vec3(0.0, 0.0, 0.45 * r);
+    // Differential rotation stretches turbulent cells into azimuthal streaks:
+    // long in phi, tight in r.  A second, isotropic octave set adds grain.
+    vec3 q = vec3(cos(phase), sin(phase), 0.0) * (0.115 * r)
+           + vec3(0.0, 0.0, 1.05 * r);
     vec3 warp = vec3(
         fbm(q * 0.7 + vec3(2.3, 7.1, 1.9), 3),
         fbm(q * 0.7 + vec3(9.4, 3.3, 5.2), 3),
@@ -240,8 +242,12 @@ float disk_density(float r, float phi) {
     );
     float n = fbm(q + 1.35 * warp, uNoiseOctaves);
     float fine = fbm(q * 3.1 + vec3(4.0), min(uNoiseOctaves, 4));
+    vec3 gq = vec3(cos(phase), sin(phase), 0.0) * (1.35 * r)
+            + vec3(0.0, 0.0, 1.35 * r);
+    float grain = fbm(gq, min(uNoiseOctaves, 4));
     float spiral = sin(2.0 * phase - 8.0 * log(r) + 1.2);
     float turbulence = (0.10 + 3.20 * n * n * n) * (0.52 + 0.48 * fine);
+    turbulence *= 0.58 + 0.84 * grain;
     turbulence *= 0.80 + 0.34 * spiral * (0.3 + 0.7 * uDiskTurbulence);
     float dens = mix(1.0, turbulence, clamp(uDiskTurbulence, 0.0, 1.0));
 
@@ -277,7 +283,7 @@ vec3 disk_color(float r, float phi, float xi, out float dens) {
     float beam = pow(g, 4.0);
     float beam_disp = beam / (1.0 + 0.30 * beam);
     float radial = pow(max(prof, 0.0), 1.6);
-    float intensity = uDiskBrightness * 0.85 * radial * beam_disp;
+    float intensity = uDiskBrightness * 1.15 * radial * beam_disp;
     intensity *= smoothstep(0.0, 0.035, x - 1.0);
     // Density variations remain visible even where the slab is optically thick.
     float turb = mix(1.0, 0.28 + 1.65 * dens, clamp(uDiskTurbulence, 0.0, 1.0));
