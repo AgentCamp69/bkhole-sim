@@ -262,6 +262,7 @@ class Renderer:
         self._uniform(p, "uDiskTwist", float(disk.twist))
         self._uniform(p, "uDiskDetail", float(disk.detail))
         self._uniform(p, "uDiskSharpness", float(disk.sharpness))
+        self._uniform(p, "uDiskRotationSpeed", float(disk.rotation_speed))
 
         sky = config.sky
         self._uniform(p, "uSkyEnabled", 1 if sky.enabled else 0)

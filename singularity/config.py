@@ -150,6 +150,7 @@ class DiskSettings:
     twist: float = 0.0  # azimuthal twist of turbulence pattern [0, 1]
     detail: float = 0.5  # fine detail amount [0=coarse, 1=fine]
     sharpness: float = 1.0  # disk edge sharpness [1=standard, >1=sharper]
+    rotation_speed: float = 1.0  # disk rotation speed multiplier [0.5=slow, 1.5=fast]
 
     def validate(self) -> None:
         if self.outer_radius <= 0:
@@ -170,6 +171,8 @@ class DiskSettings:
             raise ValueError("disk detail must be in [0.0, 1.0]")
         if not 1.0 <= self.sharpness <= 10.0:
             raise ValueError("disk sharpness must be in [1.0, 10.0]")
+        if not 0.5 <= self.rotation_speed <= 3.0:
+            raise ValueError("disk rotation_speed must be in [0.5, 3.0]")
 
 
 @dataclass

@@ -45,6 +45,8 @@ uniform float uDiskGlow;
 uniform float uDiskThickness;  // scale height H/r
 uniform float uDiskTime;
 uniform float uDiskTwist;
+uniform float uDiskSharpness;
+uniform float uDiskRotationSpeed;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
@@ -231,7 +233,7 @@ float disk_density(float r, float phi) {
     // --- procedural turbulence, periodic in azimuth -----------------------
     float omega = orbital_omega(r);
     float tw = uDiskTwist;
-    float phase = phi - omega * uDiskTime * (1.0 + tw);
+    float phase = phi - omega * uDiskTime * uDiskRotationSpeed * (1.0 + tw);
     // Sample the noise at a fixed *physical* scale, so the inner disk resolves
     // into fine sheared filaments instead of one smooth swirl per quadrant.
     // Differential rotation stretches turbulent cells into azimuthal streaks:
