@@ -275,6 +275,7 @@ class Renderer:
         self._uniform(p, "uDiskSolidity", float(disk.solidity))
         self._uniform(p, "uDiskEdgeBrightness", float(disk.edge_brightness))
         self._uniform(p, "uDiskCenterDarkening", float(disk.center_darkening))
+        self._uniform(p, "uDiskSpiralArm", float(disk.spiral_arm))
 
         sky = config.sky
         self._uniform(p, "uSkyEnabled", 1 if sky.enabled else 0)

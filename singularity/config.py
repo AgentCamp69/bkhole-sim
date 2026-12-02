@@ -164,6 +164,7 @@ class DiskSettings:
     edge_brightness: float = 1.0  # disk edge brightness [0=faint, 1=standard, >1=enhanced]
     center_darkening: float = 1.0  # center darkening [1=standard, >1=darker center, <1=brighter center]
     spiral_arm: float = 1.0  # spiral arm prominence [1=standard, >1=more pronounced, 0=none]
+    spiral_arm: float = 1.0  # spiral arm prominence [1=standard, >1=more pronounced, 0=none]
     center_darkening: float = 1.0  # center darkening [1=standard, >1=darker center, <1=brighter center]
     spiral_arm: float = 1.0  # spiral arm prominence [1=standard, >1=more pronounced, 0=none]
     edge_brightness: float = 1.0  # disk edge brightness [0=faint, 1=standard, >1=enhanced]
@@ -219,6 +220,8 @@ class DiskSettings:
             raise ValueError("disk edge_brightness must be in [0.0, 3.0]")
         if not 0.1 <= self.center_darkening <= 3.0:
             raise ValueError("disk center_darkening must be in [0.1, 3.0]")
+        if not 0.1 <= self.spiral_arm <= 3.0:
+            raise ValueError("disk spiral_arm must be in [0.1, 3.0]")
 
 
 @dataclass

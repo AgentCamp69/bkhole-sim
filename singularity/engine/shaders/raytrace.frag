@@ -59,6 +59,7 @@ uniform float uDiskInnerDiskColorOffset;
 uniform float uDiskSolidity;
 uniform float uDiskEdgeBrightness;
 uniform float uDiskCenterDarkening;
+uniform float uDiskSpiralArm;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
