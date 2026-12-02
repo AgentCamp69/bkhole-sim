@@ -265,6 +265,7 @@ class Renderer:
         self._uniform(p, "uDiskRotationSpeed", float(disk.rotation_speed))
         self._uniform(p, "uDiskAsymmetry", float(disk.asymmetry))
         self._uniform(p, "uDiskRadialShear", float(disk.radial_shear))
+        self._uniform(p, "uDiskConvectionSpeed", float(disk.convection_speed))
 
         sky = config.sky
         self._uniform(p, "uSkyEnabled", 1 if sky.enabled else 0)

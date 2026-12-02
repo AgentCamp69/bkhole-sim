@@ -153,6 +153,7 @@ class DiskSettings:
     rotation_speed: float = 1.0  # disk rotation speed multiplier [0.5=slow, 1.5=fast]
     asymmetry: float = 1.0  # Doppler beaming asymmetry [1=standard, >1=brighter approaching side]
     radial_shear: float = 1.0  # radial vs azimuthal turbulence shear [1=isotropic, >1=more radial]
+    convection_speed: float = 0.0  # convection motion speed [0=none, >0=with convection]
 
     def validate(self) -> None:
         if self.outer_radius <= 0:
@@ -179,6 +180,8 @@ class DiskSettings:
             raise ValueError("disk asymmetry must be in [1.0, 3.0]")
         if not 0.1 <= self.radial_shear <= 3.0:
             raise ValueError("disk radial_shear must be in [0.1, 3.0]")
+        if not -3.0 <= self.convection_speed <= 3.0:
+            raise ValueError("disk convection_speed must be in [-3.0, 3.0]")
 
 
 @dataclass
