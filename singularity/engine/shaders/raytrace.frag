@@ -47,6 +47,7 @@ uniform float uDiskTime;
 uniform float uDiskTwist;
 uniform float uDiskSharpness;
 uniform float uDiskRotationSpeed;
+uniform float uDiskAsymmetry;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
@@ -292,7 +293,8 @@ vec3 disk_color(float r, float phi, float xi, out float dens) {
     float beam = pow(g, 4.0);
     float beam_disp = beam / (1.0 + 0.30 * beam);
     float radial = pow(max(prof, 0.0), 1.6);
-    float intensity = uDiskBrightness * 1.15 * radial * beam_disp;
+    float beam_power = 4.0 * uDiskAsymmetry;
+    float intensity = uDiskBrightness * 1.15 * radial * beam_disp * beam_power;
     intensity *= smoothstep(0.0, 0.035, x - 1.0);
     // Density variations remain visible even where the slab is optically thick.
     float turb = mix(1.0, 0.28 + 1.65 * dens, clamp(uDiskTurbulence, 0.0, 1.0));

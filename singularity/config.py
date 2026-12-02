@@ -151,6 +151,7 @@ class DiskSettings:
     detail: float = 0.5  # fine detail amount [0=coarse, 1=fine]
     sharpness: float = 1.0  # disk edge sharpness [1=standard, >1=sharper]
     rotation_speed: float = 1.0  # disk rotation speed multiplier [0.5=slow, 1.5=fast]
+    asymmetry: float = 1.0  # Doppler beaming asymmetry [1=standard, >1=brighter approaching side]
 
     def validate(self) -> None:
         if self.outer_radius <= 0:
@@ -173,6 +174,8 @@ class DiskSettings:
             raise ValueError("disk sharpness must be in [1.0, 10.0]")
         if not 0.5 <= self.rotation_speed <= 3.0:
             raise ValueError("disk rotation_speed must be in [0.5, 3.0]")
+        if not 1.0 <= self.asymmetry <= 3.0:
+            raise ValueError("disk asymmetry must be in [1.0, 3.0]")
 
 
 @dataclass
