@@ -403,12 +403,16 @@ void main() {
         if (step >= uMaxSteps) break;
 
         float h = uStepScale * max(r, 0.12);
-        // Resolve the photon region and the emitting slab.
+        // Resolve the photon region and the emitting slab.  The refinement is
+        // only paid for inside the disk's radial extent: applying it to every
+        // near-equatorial ray, however distant, starves the step budget and
+        // strands outgoing rays before they can escape.
         if (r < 6.0) h = min(h, uStepScale * 2.0);
-        if (uDiskEnabled != 0 && abs(x.z) < 4.0 * max(uDiskThickness * r, 1e-4)) {
+        if (uDiskEnabled != 0 && trans > 0.02
+            && r > 0.6 * uDiskInner && r < 1.6 * uDiskOuter) {
             float zr = abs(x.z);
             float hr = max(uDiskThickness * r, 1e-4);
-            h *= clamp(zr / (4.0 * hr), 0.12, 1.0);
+            if (zr < 4.0 * hr) h *= clamp(zr / (4.0 * hr), 0.15, 1.0);
         }
 
         vec3 xn, pn;
@@ -476,5 +480,21 @@ void main() {
         }
     }
 
+    // Step budget exhausted.  A ray that is already far out and moving away is
+    // asymptotically free, so shade it from its direction of motion instead of
+    // leaving a black hole in the sky.
+    float rf, Df, Wf, fF;
+    vec3 lf;
+    ks_geometry(x, a, rf, Df, Wf, fF, lf);
+    vec3 dx = p - fF * (dot(lf, p) + 1.0) * lf;
+    if (r > 1.5 * uDiskOuter && dot(dx, x) > 0.0) {
+        vec3 dir = normalize(dx);
+        if (uDebug == 1) {
+            fragColor = vec4(dir * 0.5 + 0.5, 1.0);
+            return;
+        }
+        fragColor = vec4(disk_col + trans * sky_color(dir), 1.0);
+        return;
+    }
     fragColor = vec4(disk_col, 1.0);
 }
