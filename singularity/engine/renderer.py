@@ -260,6 +260,7 @@ class Renderer:
         self._uniform(p, "uPrograde", 1 if disk.prograde else 0)
         self._uniform(p, "uNoiseOctaves", int(quality.noise_octaves))
         self._uniform(p, "uDiskTwist", float(disk.twist))
+        self._uniform(p, "uDiskDetail", float(disk.detail))
 
         sky = config.sky
         self._uniform(p, "uSkyEnabled", 1 if sky.enabled else 0)

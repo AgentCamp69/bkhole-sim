@@ -148,6 +148,7 @@ class DiskSettings:
     time_scale: float = 1.0
     prograde: bool = True
     twist: float = 0.0  # azimuthal twist of turbulence pattern [0, 1]
+    detail: float = 0.5  # fine detail amount [0=coarse, 1=fine]
 
     def validate(self) -> None:
         if self.outer_radius <= 0:
@@ -164,6 +165,8 @@ class DiskSettings:
             raise ValueError("disk thickness must be in [0.004, 0.5]")
         if not 0.0 <= self.twist <= 1.0:
             raise ValueError("disk twist must be in [0.0, 1.0]")
+        if not 0.0 <= self.detail <= 1.0:
+            raise ValueError("disk detail must be in [0.0, 1.0]")
 
 
 @dataclass

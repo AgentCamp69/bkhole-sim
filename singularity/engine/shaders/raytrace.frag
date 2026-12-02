@@ -45,6 +45,7 @@ uniform float uDiskGlow;
 uniform float uDiskThickness;  // scale height H/r
 uniform float uDiskTime;
 uniform float uDiskTwist;
+uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
 
@@ -247,9 +248,10 @@ float disk_density(float r, float phi) {
         fbm(q_twisted * 0.7 + vec3(6.6, 0.4, 8.8), 3)
     );
     float n = fbm(q + 1.35 * warp, uNoiseOctaves);
-    float fine = fbm(q_twisted * 3.1 + vec3(4.0), min(uNoiseOctaves, 4));
+    float detail = uDiskDetail;
+    float fine = mix(0.0, fbm(q_twisted * 3.1 + vec3(4.0), min(uNoiseOctaves, 4)), detail);
     vec3 gq = q_twisted;
-    float grain = fbm(gq, min(uNoiseOctaves, 4));
+    float grain = mix(0.0, fbm(gq, min(uNoiseOctaves, 4)), uDiskDetail);
     float spiral = sin(2.0 * phase - 8.0 * log(r) + 1.2);
     float turbulence = (0.10 + 3.20 * n * n * n) * (0.52 + 0.48 * fine);
     turbulence *= 0.58 + 0.84 * grain;
