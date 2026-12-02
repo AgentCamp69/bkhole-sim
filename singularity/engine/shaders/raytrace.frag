@@ -51,6 +51,7 @@ uniform float uDiskAsymmetry;
 uniform float uDiskRadialShear;
 uniform float uDiskConvectionSpeed;
 uniform float uDiskMagnetization;
+uniform float uDiskFrameDragging;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;

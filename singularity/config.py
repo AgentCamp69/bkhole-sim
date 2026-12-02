@@ -155,6 +155,7 @@ class DiskSettings:
     radial_shear: float = 1.0  # radial vs azimuthal turbulence shear [1=isotropic, >1=more radial]
     convection_speed: float = 0.0  # convection motion speed [0=none, >0=with convection]
     magnetization: float = 1.0  # magnetic field ordering [0=random, 1=ordered, <1=weaker]
+    frame_dragging: float = 1.0  # science overlay frame dragging intensity [0=off, 1=standard, >1=enhanced]
 
     def validate(self) -> None:
         if self.outer_radius <= 0:
@@ -185,6 +186,8 @@ class DiskSettings:
             raise ValueError("disk convection_speed must be in [-3.0, 3.0]")
         if not 0.0 <= self.magnetization <= 2.0:
             raise ValueError("disk magnetization must be in [0.0, 2.0]")
+        if not 0.1 <= self.frame_dragging <= 3.0:
+            raise ValueError("disk frame_dragging must be in [0.1, 3.0]")
 
 
 @dataclass
