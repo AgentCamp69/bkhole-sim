@@ -79,6 +79,22 @@ class OrbitCamera:
         v = (y / depth) / tan_half
         return ((u * 0.5 + 0.5) * width, (0.5 - v * 0.5) * height)
 
+    def ray_frame(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """World-space (forward, right, up) basis for the pinhole camera."""
+        yaw = math.radians(self.yaw)
+        pitch = math.radians(self.pitch)
+        fwd = np.array([-1.0, -math.tan(pitch), math.tan(yaw)])
+        fwd /= np.linalg.norm(fwd)
+        right = np.array([fwd[2], 0.0, -fwd[0]])
+        right /= np.linalg.norm(right)
+        up = np.cross(right, fwd)
+        east, north, radial = self.local_basis()
+
+        def to_world(v: np.ndarray) -> np.ndarray:
+            return v[0] * radial + (-v[1]) * north + v[2] * east
+
+        return to_world(fwd), to_world(right), to_world(up)
+
     def local_basis(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Unit Cartesian (east, north, radial) directions at the camera."""
         _, th, ph = self.bl()

@@ -22,7 +22,14 @@ uniform float uSpin;
 uniform int   uMaxSteps;
 uniform float uStepScale;
 uniform float uEscape;
-uniform vec3  uCamera;        // r, theta, phi (BL)
+uniform vec3  uCamPos;        // Kerr-Schild Cartesian observer position
+uniform vec3  uCamFwd;
+uniform vec3  uCamRight;
+uniform vec3  uCamUp;
+uniform vec4  uTetradU;
+uniform vec4  uTetradE0;
+uniform vec4  uTetradE1;
+uniform vec4  uTetradE2;
 uniform float uFov;           // radians, vertical
 uniform float uAspect;
 uniform vec2  uAim;           // yaw, pitch (radians)
@@ -40,6 +47,7 @@ uniform float uDiskTime;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
 
+uniform sampler2D uStarTex;
 uniform int   uSkyEnabled;
 uniform float uStarDensity;
 uniform float uStarBrightness;
@@ -136,35 +144,10 @@ vec3 blackbody_scaled(float kelvin, float intensity) {
 // Sky (sampled with the lensed asymptotic direction)
 // ---------------------------------------------------------------------------
 
-vec2 cube_uv(vec3 d) {
-    vec3 a = abs(d);
-    if (a.x >= a.y && a.x >= a.z) {
-        return vec2(d.z, d.y) / a.x;
-    } else if (a.y >= a.z) {
-        return vec2(d.x, d.z) / a.y;
-    }
-    return vec2(d.x, d.y) / a.z;
-}
-
-float star_layer(vec3 dir, float grid, float seed, float density, out vec3 tint) {
-    vec2 uv = cube_uv(dir) * 0.5 + 0.5;
-    vec2 gp = uv * grid;
-    vec2 id = floor(gp);
-    vec2 f = fract(gp);
-    float h = hash21(id + seed);
-    if (h > density) {
-        tint = vec3(0.0);
-        return 0.0;
-    }
-    vec2 sp = vec2(hash21(id + seed + 13.41), hash21(id + seed + 71.23));
-    float d = length(f - sp);
-    float mag = pow(hash21(id + seed + 3.77), 7.0);
-    float size = 0.012 + 0.022 * mag;
-    float core = exp(-d * d / (size * size) * 2.2);
-    float halo = exp(-d / (size * 3.5)) * 0.035;
-    float temp = mix(2900.0, 16000.0, pow(hash21(id + seed + 9.13), 2.2));
-    tint = blackbody(temp);
-    return (core + halo) * (0.05 + 3.4 * mag);
+vec3 star_field(vec3 dir) {
+    float u = atan(dir.y, dir.x) / (2.0 * PI) + 0.5;
+    float v = acos(clamp(dir.z, -1.0, 1.0)) / PI;
+    return texture(uStarTex, vec2(u, v)).rgb;
 }
 
 vec3 sky_color(vec3 dir) {
@@ -176,12 +159,8 @@ vec3 sky_color(vec3 dir) {
     vec3 col = mix(vec3(0.0012, 0.0016, 0.0032), vec3(0.0006, 0.0008, 0.0018),
                    smoothstep(-0.3, 0.9, dir.z));
 
-    // Stars: a bright layer and a dense faint layer.
-    vec3 tint;
-    float s1 = star_layer(dir, 38.0, 11.0, 0.34 * uStarDensity, tint);
-    col += tint * s1 * 3.0 * uStarBrightness;
-    float s2 = star_layer(dir, 104.0, 47.0, 0.28 * uStarDensity, tint);
-    col += tint * s2 * 1.1 * uStarBrightness;
+    // A baked HDR catalogue: no cube-map faces and no lattice on the sphere.
+    col += star_field(dir) * uStarBrightness;
 
     // Milky-Way-like band.
     vec3 band_n = normalize(vec3(0.26, -0.58, 0.77));
@@ -293,250 +272,174 @@ vec3 disk_color(float r, float phi, float xi, out float dens) {
     // g^4 is exact; the display compression below only controls how much of
     // the enormous dynamic range survives an 8-bit frame.
     float beam = pow(g, 4.0);
-    float beam_disp = beam / (1.0 + 0.018 * beam);
+    float beam_disp = beam / (1.0 + 0.085 * beam);
     float radial = pow(max(prof, 0.0), 1.6);
-    float intensity = uDiskBrightness * 3.2 * radial * beam_disp;
+    float intensity = uDiskBrightness * 1.7 * radial * beam_disp;
     intensity *= smoothstep(0.0, 0.035, x - 1.0);
     // Density variations remain visible even where the slab is optically thick.
-    intensity *= mix(1.0, 0.45 + 1.0 * dens, clamp(uDiskTurbulence, 0.0, 1.0));
+    float turb = mix(1.0, 0.28 + 1.65 * dens, clamp(uDiskTurbulence, 0.0, 1.0));
+    intensity *= turb;
     return blackbody(t_obs) * intensity;
 }
 
 // ---------------------------------------------------------------------------
-// Geodesic integration
+// Kerr-Schild geodesics (Cartesian, horizon penetrating)
+//
+// This is the same Hamiltonian formulation used by the double-precision CPU
+// reference tracer.  Cartesian Kerr-Schild coordinates avoid the polar
+// coordinate singularity of Boyer-Lindquist, so rays that pass over the spin
+// axis stay smooth.
 // ---------------------------------------------------------------------------
 
-struct Constants {
-    float E;
-    float L;
-    float Q;
-    float a2;
-    float r;
-    float th;
-    float ph;
-    float sr;
-    float sth;
-    float E2;
-};
-
-float radial_potential(float r, float E, float L, float Q, float a2) {
-    float delta = r * r - 2.0 * r + a2;
-    float A = E * (r * r + a2) - uSpin * L;
-    float B = (L - uSpin * E) * (L - uSpin * E) + Q;
-    return A * A - delta * B;
+void ks_geometry(vec3 x, float a, out float r, out float D, out float W,
+                 out float f, out vec3 l) {
+    float a2 = a * a;
+    float A = dot(x, x);
+    float b = A - a2;
+    float s = 0.5 * (b + sqrt(max(0.0, b * b + 4.0 * a2 * x.z * x.z)));
+    r = sqrt(max(s, 1e-14));
+    float r2 = r * r;
+    D = r2 * r2 + a2 * x.z * x.z;
+    W = r2 + a2;
+    f = 2.0 * r2 * r / D;
+    l = vec3(
+        (r * x.x + a * x.y) / W,
+        (r * x.y - a * x.x) / W,
+        x.z / r
+    );
 }
 
-float polar_potential(float th, float E, float L, float Q, float a2) {
-    float st = sin(th);
-    float ct = cos(th);
-    float Ls = L / max(st, 1e-4);
-    return Q + ct * ct * (a2 * E * E - Ls * Ls);
+float ks_radius(vec3 x, float a) {
+    float a2 = a * a;
+    float A = dot(x, x);
+    float b = A - a2;
+    return sqrt(max(0.5 * (b + sqrt(max(0.0, b * b + 4.0 * a2 * x.z * x.z))), 1e-14));
 }
 
-// Roots of Theta(theta) = 0 in u = cos^2(theta).  The allowed polar range
-// lies between them; a null ray reflects at each turning point.
-vec2 polar_turns(float E, float L, float Q, float a2) {
-    float A = -a2 * E * E;
-    float B = a2 * E * E - Q - L * L;
-    float C = Q;
-    if (abs(A) < 1e-7) {
-        return vec2(clamp(C / max(Q + L * L, 1e-9), 0.0, 1.0), -1.0);
+vec3 ks_dr(vec3 x, float a, float r, float D) {
+    float a2 = a * a;
+    float r2 = r * r;
+    float r3 = r2 * r;
+    return vec3(
+        r3 * x.x / D,
+        r3 * x.y / D,
+        x.z * r * (r2 + a2) / D
+    );
+}
+
+void ks_rhs(vec3 x, vec3 p, float a, out vec3 dx, out vec3 dp) {
+    float r, D, W, f;
+    vec3 l;
+    ks_geometry(x, a, r, D, W, f, l);
+    float r2 = r * r;
+    float r3 = r2 * r;
+    vec3 dr = ks_dr(x, a, r, D);
+    vec3 dD = 4.0 * r3 * dr + vec3(0.0, 0.0, 2.0 * a * a * x.z);
+    vec3 df = 2.0 * (3.0 * r2 * D * dr - r3 * dD) / (D * D);
+
+    float S = dot(l, p) + 1.0;
+
+    // dL_j = sum_i (dl_j/dx_i) p_i
+    vec3 dL = vec3(0.0);
+    for (int i = 0; i < 3; ++i) {
+        vec3 ei = vec3(0.0);
+        ei[i] = 1.0;
+        float dW = 2.0 * r * dr[i];
+        float dlx = ((dr[i] * x.x + r * ei.x + a * ei.y) * W
+                     - (r * x.x + a * x.y) * dW) / (W * W);
+        float dly = ((dr[i] * x.y + r * ei.y - a * ei.x) * W
+                     - (r * x.y - a * x.x) * dW) / (W * W);
+        float dlz = (ei.z * r - x.z * dr[i]) / r2;
+        dL += p[i] * vec3(dlx, dly, dlz);
     }
-    float disc = B * B - 4.0 * A * C;
-    if (disc < 0.0) return vec2(-1.0);
-    float s = sqrt(disc);
-    return vec2((-B + s) / (2.0 * A), (-B - s) / (2.0 * A));
+
+    dx = p - f * S * l;
+    dp = 0.5 * S * S * df + f * S * dL;
 }
 
-vec3 geodesic_deriv(vec3 y, float E, float L, float Q, float a2) {
-    float r = y.x;
-    float th = y.y;
-    float st = sin(th);
-    float sigma = r * r + a2 * cos(th) * cos(th);
-    float delta = r * r - 2.0 * r + a2;
-    float R = radial_potential(r, E, L, Q, a2);
-    float T = polar_potential(th, E, L, Q, a2);
-    float dr = sqrt(max(R, 0.0)) / sigma;
-    float dth = sqrt(max(T, 0.0)) / sigma;
-    float dph = (L / max(st * st, 1e-6) - uSpin * E
-               + uSpin * ((r * r + a2) * E - uSpin * L) / max(delta, 1e-8)) / sigma;
-    return vec3(dr, dth, dph);
+void rk4(vec3 x, vec3 p, float h, float a, out vec3 xn, out vec3 pn) {
+    vec3 k1x, k1p, k2x, k2p, k3x, k3p, k4x, k4p;
+    ks_rhs(x, p, a, k1x, k1p);
+    ks_rhs(x + 0.5 * h * k1x, p + 0.5 * h * k1p, a, k2x, k2p);
+    ks_rhs(x + 0.5 * h * k2x, p + 0.5 * h * k2p, a, k3x, k3p);
+    ks_rhs(x + h * k3x, p + h * k3p, a, k4x, k4p);
+    xn = x + (h / 6.0) * (k1x + 2.0 * k2x + 2.0 * k3x + k4x);
+    pn = p + (h / 6.0) * (k1p + 2.0 * k2p + 2.0 * k3p + k4p);
 }
 
 void main() {
     vec2 ndc = v_uv * 2.0 - 1.0;
-    float camR = uCamera.x;
-    float camTh = uCamera.y;
-    float camPh = uCamera.z;
-    float st0 = sin(camTh);
-    float ct0 = cos(camTh);
-
-    // Camera local frame: forward points at the hole; screen-right is +φ and
-    // screen-up is north (−θ).
-    vec3 fwd = normalize(vec3(-1.0, -tan(uAim.y), tan(uAim.x)));
-    vec3 right = normalize(vec3(fwd.z, 0.0, -fwd.x));
-    vec3 up = cross(right, fwd);
-    float tanHalf = tan(0.5 * uFov);
-    vec3 dloc = normalize(fwd + tanHalf * (uAspect * ndc.x * right + ndc.y * up));
-
-    // Static-observer tetrad (BL coordinates).
     float a = uSpin;
     float a2 = a * a;
-    float sigma0 = camR * camR + a2 * ct0 * ct0;
-    float delta0 = camR * camR - 2.0 * camR + a2;
-    float gtt = -(1.0 - 2.0 * camR / sigma0);
-    float gtphi = -2.0 * a * camR * st0 * st0 / sigma0;
-    float gphiphi = (camR * camR + a2 + 2.0 * a2 * camR * st0 * st0 / sigma0)
-                  * st0 * st0;
+    float tanHalf = tan(0.5 * uFov);
+    vec3 d = normalize(uCamFwd
+                     + tanHalf * (uAspect * ndc.x * uCamRight + ndc.y * uCamUp));
 
-    float ut = 1.0 / sqrt(max(-gtt, 1e-6));
-    float er = sqrt(max(delta0, 1e-6) / sigma0);
-    float eth = 1.0 / sqrt(sigma0);
-    float bph = 1.0 / sqrt(max(gphiphi - gtphi * gtphi / gtt, 1e-6));
-    float aph = -bph * gtphi / gtt;
+    // Static-observer tetrad supplied by the CPU (the same construction as the
+    // reference integrator), so the GPU and the scientific overlay agree.
+    vec4 p4 = uTetradU + d.x * uTetradE0 + d.y * uTetradE1 + d.z * uTetradE2;
+    float r0, D0, W0, f0;
+    vec3 l0;
+    ks_geometry(uCamPos, a, r0, D0, W0, f0, l0);
+    float pt = (-1.0 + f0) * p4.x + f0 * dot(l0, p4.yzw);
+    vec3 pv = f0 * l0 * p4.x + p4.yzw + f0 * l0 * dot(l0, p4.yzw);
+    float E = -pt;
+    if (E <= 0.0) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    pv /= E;
 
-    float pt = ut + aph * dloc.z;
-    float pr = er * dloc.x;
-    float pth = eth * dloc.y;
-    float pph = bph * dloc.z;
-
-    float p_t = gtt * pt + gtphi * pph;
-    float p_ph = gtphi * pt + gphiphi * pph;
-    float p_th = sigma0 * pth;
-
-    float E = -p_t;
-    float L = p_ph;
-    float Q = p_th * p_th + ct0 * ct0 * (L * L / max(st0 * st0, 1e-6) - a2 * E * E);
-
-    float sr = (pr >= 0.0) ? 1.0 : -1.0;
-    float sth = (pth >= 0.0) ? 1.0 : -1.0;
-
-    Constants C;
-    C.E = E; C.L = L; C.Q = Q; C.a2 = a2;
-    C.r = camR; C.th = camTh; C.ph = camPh;
-    C.sr = sr; C.sth = sth; C.E2 = E * E;
-
-    float r = camR;
-    float th = camTh;
-    float ph = camPh;
+    vec3 x = uCamPos;
+    vec3 p = pv;
+    float r = r0;
+    float xi = (x.x * p.y - x.y * p.x);  // L_z / E (E is normalised to 1)
+    float rplus = 1.0 + sqrt(max(0.0, 1.0 - a2));
+    float escape = max(uEscape, r0 * 2.5);
     vec3 disk_col = vec3(0.0);
     float trans = 1.0;
-    float escape = max(uEscape, camR * 2.5);
 
     for (int step = 0; step < MAX_STEPS; ++step) {
         if (step >= uMaxSteps) break;
 
-        float st = sin(th);
-        float ct = cos(th);
-        float sigma = r * r + a2 * ct * ct;
-        float delta = r * r - 2.0 * r + a2;
-
-        float R = radial_potential(r, E, L, Q, a2);
-        float T = polar_potential(th, E, L, Q, a2);
-        if (R < 0.0) { sr = -sr; R = 0.0; }
-        if (T < 0.0) {
-            // We stepped across a polar turning point.  Snap back to the
-            // nearest root and reverse; simply flipping the sign here would
-            // leave the ray stuck where sqrt(Theta) = 0.
-            vec2 tu = polar_turns(E, L, Q, a2);
-            float u = ct * ct;
-            float best = -1.0;
-            if (tu.x >= 0.0 && tu.x <= 1.0) best = tu.x;
-            if (tu.y >= 0.0 && tu.y <= 1.0
-                && (best < 0.0 || abs(tu.y - u) < abs(best - u))) best = tu.y;
-            if (best >= 0.0) {
-                float tt = acos(clamp(sqrt(best), 0.0, 1.0));
-                if (th > HALF_PI) tt = PI - tt;
-                th = tt + (th < HALF_PI ? 0.002 : -0.002);
-                sth = (th < HALF_PI) ? 1.0 : -1.0;
-                ct = cos(th);
-                T = 0.0;
-            } else if (th < HALF_PI) {
-                // No turning point before the pole: pass through it.
-                th = 0.002;
-                ph += PI;
-                sth = 1.0;
-                ct = cos(th);
-                T = 0.0;
-            } else {
-                th = PI - 0.002;
-                ph += PI;
-                sth = -1.0;
-                ct = cos(th);
-                T = 0.0;
-            }
-        }
-
-        float h = uStepScale * max(r, 0.08);
-        // Resolve the emitting slab: near the plane the vertical scale height
-        // is much smaller than r, so the radial step alone is too coarse.
-        if (uDiskEnabled != 0) {
-            float zr = abs(ct) * r;
+        float h = uStepScale * max(r, 0.12);
+        // Resolve the photon region and the emitting slab.
+        if (r < 6.0) h = min(h, uStepScale * 2.0);
+        if (uDiskEnabled != 0 && abs(x.z) < 4.0 * max(uDiskThickness * r, 1e-4)) {
+            float zr = abs(x.z);
             float hr = max(uDiskThickness * r, 1e-4);
-            if (zr < 4.0 * hr) h *= clamp(zr / (4.0 * hr), 0.12, 1.0);
+            h *= clamp(zr / (4.0 * hr), 0.12, 1.0);
         }
 
-        vec3 y = vec3(r, th, ph);
-        vec3 k1 = geodesic_deriv(y, E, L, Q, a2);
-        k1.x *= sr;
-        k1.y *= sth;
+        vec3 xn, pn;
+        rk4(x, p, h, a, xn, pn);
+        float rn = ks_radius(xn, a);
 
-        vec3 y2 = y + 0.5 * h * k1;
-        vec3 k2 = geodesic_deriv(y2, E, L, Q, a2);
-        k2.x *= sr;
-        k2.y *= sth;
-
-        vec3 y3 = y + 0.5 * h * k2;
-        vec3 k3 = geodesic_deriv(y3, E, L, Q, a2);
-        k3.x *= sr;
-        k3.y *= sth;
-
-        vec3 y4 = y + h * k3;
-        vec3 k4 = geodesic_deriv(y4, E, L, Q, a2);
-        k4.x *= sr;
-        k4.y *= sth;
-
-        vec3 yn = y + (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
-        float rn = yn.x;
-        float thn = yn.y;
-        float phn = yn.z;
-        bool bounced = false;
-
-        // --- volumetric thin disk -------------------------------------------
-        // The disk is an optically thick, geometrically thin slab with a
-        // Gaussian vertical profile.  Integrating the slab (rather than
-        // stopping on z = 0) softens the silhouette and lets the near surface
-        // rise above the shadow, as a real thin disk does.
+        // --- volumetric thin disk -----------------------------------------
         if (uDiskEnabled != 0 && trans > 0.02) {
-            float z0 = r * cos(th);
-            float z1 = rn * cos(thn);
             float h0 = max(uDiskThickness * r, 1e-4);
             float h1 = max(uDiskThickness * rn, 1e-4);
-            if (min(abs(z0) / h0, abs(z1) / h1) < 3.0 || z0 * z1 < 0.0) {
-                float rm = 0.5 * (r + rn);
-                float thm = 0.5 * (th + thn);
-                float ds = sqrt((rn - r) * (rn - r)
-                              + rm * rm * (thn - th) * (thn - th)
-                              + rm * rm * sin(thm) * sin(thm)
-                                * (phn - ph) * (phn - ph));
-                float xi = L / E;
+            if (min(abs(x.z) / h0, abs(xn.z) / h1) < 3.0 || x.z * xn.z < 0.0) {
+                float ds = length(xn - x);
                 for (int j = 0; j < 8; ++j) {
                     float t = (float(j) + 0.5) * 0.125;
-                    float rs = mix(r, rn, t);
-                    float ths = mix(th, thn, t);
-                    float phs = mix(ph, phn, t);
+                    vec3 xs = mix(x, xn, t);
+                    float rs = ks_radius(xs, a);
                     if (rs < uDiskInner || rs > uDiskOuter) continue;
                     float hs = max(uDiskThickness * rs, 1e-4);
-                    float zs = rs * cos(ths);
-                    if (abs(zs) > 2.6 * hs) continue;
+                    if (abs(xs.z) > 2.6 * hs) continue;
+                    float rr, DD, WW, ff;
+                    vec3 ll;
+                    ks_geometry(xs, a, rr, DD, WW, ff, ll);
+                    float phi = atan(ll.y, ll.x);
                     float dens;
-                    vec3 em = disk_color(rs, phs, xi, dens);
-                    float vert = exp(-(zs * zs) / (0.55 * hs * 0.55 * hs));
+                    vec3 em = disk_color(rs, phi, xi, dens);
+                    float vert = exp(-(xs.z * xs.z) / (0.55 * hs * 0.55 * hs));
                     float dtau = dens * vert * uDiskOpacity * 9.0
                                * (ds * 0.125) / hs;
-                    float a = 1.0 - exp(-dtau);
-                    disk_col += trans * em * a;
-                    trans *= 1.0 - a;
+                    float alpha = 1.0 - exp(-dtau);
+                    disk_col += trans * em * alpha;
+                    trans *= 1.0 - alpha;
                 }
                 if (trans < 0.02) {
                     fragColor = vec4(disk_col, 1.0);
@@ -545,59 +448,23 @@ void main() {
             }
         }
 
-        // Polar reflection (θ stays in [0, π]); crossing a pole flips φ by π.
-        if (thn < 0.0) {
-            thn = -thn;
-            phn += PI;
-            sth = -sth;
-            bounced = true;
-        } else if (thn > PI) {
-            thn = 2.0 * PI - thn;
-            phn += PI;
-            sth = -sth;
-            bounced = true;
-        }
-        if (rn < 0.0) {
-            rn = 0.02;
-            sr = 1.0;
-            bounced = true;
-        }
-
-        // Radial turning point: clamp and flip.
-        float Rn = radial_potential(rn, E, L, Q, a2);
-        if (Rn < 0.0) {
-            rn = r;
-            sr = -sr;
-            bounced = true;
-        }
-
+        x = xn;
+        p = pn;
         r = rn;
-        th = thn;
-        ph = phn;
 
-        // Horizon capture.
-        float rplus = 1.0 + sqrt(max(0.0, 1.0 - a2));
         if (r <= rplus * 1.0015) {
             fragColor = vec4(disk_col, 1.0);
             return;
         }
 
-        // Escape: only if moving outward.
         if (r > escape) {
-            float stn = sin(th);
-            float ctn = cos(th);
-            float sig = r * r + a2 * ctn * ctn;
-            float R2 = radial_potential(r, E, L, Q, a2);
-            float T2 = polar_potential(th, E, L, Q, a2);
-            float drdl = sr * sqrt(max(R2, 0.0)) / sig;
-            if (drdl > 0.0) {
-                float dthdl = sth * sqrt(max(T2, 0.0)) / sig;
-                float dphdl = (L / max(stn * stn, 1e-6) - a * E
-                             + a * ((r * r + a2) * E - a * L) / max(r * r - 2.0 * r + a2, 1e-8)) / sig;
-                vec3 e_r = vec3(stn * cos(ph), stn * sin(ph), ctn);
-                vec3 e_th = vec3(ctn * cos(ph), ctn * sin(ph), -stn);
-                vec3 e_ph = vec3(-sin(ph), cos(ph), 0.0);
-                vec3 dir = normalize(drdl * e_r + r * dthdl * e_th + r * stn * dphdl * e_ph);
+            float rf, Df, Wf, fF;
+            vec3 lf;
+            ks_geometry(x, a, rf, Df, Wf, fF, lf);
+            float S = dot(lf, p) + 1.0;
+            vec3 dx = p - fF * S * lf;
+            if (dot(dx, x) > 0.0) {
+                vec3 dir = normalize(dx);
                 if (uDebug == 1) {
                     fragColor = vec4(dir * 0.5 + 0.5, 1.0);
                     return;
@@ -609,6 +476,5 @@ void main() {
         }
     }
 
-    // Budget exhausted: only a vanishing neighbourhood of the critical curve.
     fragColor = vec4(disk_col, 1.0);
 }

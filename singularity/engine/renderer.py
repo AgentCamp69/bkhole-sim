@@ -15,6 +15,8 @@ import numpy as np
 
 from ..config import SimulationConfig
 from .camera import OrbitCamera
+from ..physics.geodesics import static_tetrad
+from .sky import generate_star_texture
 
 SHADER_DIR = Path(__file__).resolve().parent / "shaders"
 
@@ -121,6 +123,7 @@ class Renderer:
             "present": ctx.vertex_array(self.prog_present, [(self.vbo, "2f", "in_pos")]),
         }
 
+        self.star_tex = self._build_star_texture()
         self.targets: RenderTargets | None = None
         self.last_stats = RenderStats()
         self.frame_index = 0
@@ -129,6 +132,17 @@ class Renderer:
         ctx.disable(moderngl.DEPTH_TEST)
         ctx.disable(moderngl.CULL_FACE)
         ctx.disable(moderngl.BLEND)
+
+    def _build_star_texture(self) -> moderngl.Texture:
+        stars = generate_star_texture()
+        height, width, _ = stars.shape
+        rgba = np.ones((height, width, 4), dtype=np.float16)
+        rgba[:, :, :3] = stars.astype(np.float16)
+        texture = self.ctx.texture((width, height), 4, rgba.tobytes(), dtype="f2")
+        texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        texture.repeat_x = True
+        texture.repeat_y = False
+        return texture
 
     # -- setup ---------------------------------------------------------------
 
@@ -170,6 +184,7 @@ class Renderer:
         if self.targets is not None:
             self.targets.release()
             self.targets = None
+        self.star_tex.release()
         for vao in self.vaos.values():
             vao.release()
         self.vbo.release()
@@ -215,14 +230,19 @@ class Renderer:
         self._uniform(p, "uMaxSteps", int(quality.max_steps))
         self._uniform(p, "uStepScale", float(quality.step_scale))
         self._uniform(p, "uEscape", float(quality.escape_radius))
-        self._uniform(p, "uCamera", tuple(float(v) for v in camera.bl()))
+        position = camera.world_position(config.spin)
+        forward, right, up = camera.ray_frame()
+        tetrad_u, tetrad_e = static_tetrad(position, config.spin)
+        self._uniform(p, "uCamPos", tuple(float(v) for v in position))
+        self._uniform(p, "uCamFwd", tuple(float(v) for v in forward))
+        self._uniform(p, "uCamRight", tuple(float(v) for v in right))
+        self._uniform(p, "uCamUp", tuple(float(v) for v in up))
+        self._uniform(p, "uTetradU", tuple(float(v) for v in tetrad_u))
+        self._uniform(p, "uTetradE0", tuple(float(v) for v in tetrad_e[0]))
+        self._uniform(p, "uTetradE1", tuple(float(v) for v in tetrad_e[1]))
+        self._uniform(p, "uTetradE2", tuple(float(v) for v in tetrad_e[2]))
         self._uniform(p, "uFov", float(np.radians(config.camera.fov)))
         self._uniform(p, "uAspect", float(rw / rh))
-        self._uniform(
-            p,
-            "uAim",
-            (float(np.radians(config.camera.yaw)), float(np.radians(config.camera.pitch))),
-        )
 
         disk = config.disk
         inner = max(1.01, float(config.disk_inner))
@@ -242,6 +262,8 @@ class Renderer:
 
         sky = config.sky
         self._uniform(p, "uSkyEnabled", 1 if sky.enabled else 0)
+        self.star_tex.use(2)
+        self._uniform(p, "uStarTex", 2)
         self._uniform(p, "uStarDensity", float(sky.star_density))
         self._uniform(p, "uStarBrightness", float(sky.star_brightness))
         self._uniform(p, "uNebula", float(sky.nebula))
