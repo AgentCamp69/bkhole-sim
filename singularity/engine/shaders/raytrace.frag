@@ -55,6 +55,7 @@ uniform float uDiskFrameDragging;
 uniform float uDiskColorTempOffset;
 uniform float uDiskWindSpeed;
 uniform float uDiskJetCollimation;
+uniform float uDiskInnerDiskColorOffset;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
@@ -286,7 +287,7 @@ float disk_density(float r, float phi) {
 vec3 disk_color(float r, float phi, float xi, out float dens) {
     float x = r / uDiskInner;
     float prof = disk_profile(x);
-    float t_emit = (uDiskTemp + uDiskColorTempOffset) * prof;
+    float t_emit = (uDiskTemp + uDiskColorTempOffset + uDiskInnerDiskColorOffset) * prof;
     dens = disk_density(r, phi);
 
     // --- relativistic frequency shift ------------------------------------
