@@ -143,7 +143,7 @@ class DiskSettings:
     brightness: float = 1.0
     turbulence: float = 0.75
     opacity: float = 1.0
-    thickness: float = 0.045  # scale height H/r of the emitting slab
+    thickness: float = 0.03  # scale height H/r of the emitting slab
     glow: float = 0.45
     time_scale: float = 1.0
     prograde: bool = True
@@ -195,8 +195,8 @@ class CameraSettings:
 @dataclass
 class RenderSettings:
     quality: str = "high"
-    exposure: float = 0.0
-    bloom: float = 0.32
+    exposure: float = 1.5
+    bloom: float = 0.28
     bloom_threshold: float = 1.15
     vignette: float = 0.32
     grain: float = 0.018

@@ -265,7 +265,7 @@ float disk_density(float r, float phi) {
 
     // Soft edges.
     dens *= smoothstep(0.0, 0.10, x - 1.0);
-    dens *= 1.0 - smoothstep(0.80, 1.0, r / uDiskOuter);
+    dens *= 1.0 - smoothstep(0.88, 1.0, r / uDiskOuter);
     return max(dens, 0.0);
 }
 
@@ -290,10 +290,15 @@ vec3 disk_color(float r, float phi, float xi, out float dens) {
     // The g^4 beaming is exact.  The radial T^4 falloff is compressed for
     // display so the outer disk remains visible in an 8-bit image; the
     // physical temperature and bolometric slope are reported in the UI.
+    // g^4 is exact; the display compression below only controls how much of
+    // the enormous dynamic range survives an 8-bit frame.
     float beam = pow(g, 4.0);
-    float radial = pow(max(prof, 0.0), 2.2);
-    float intensity = uDiskBrightness * 2.4 * radial * beam;
+    float beam_disp = beam / (1.0 + 0.018 * beam);
+    float radial = pow(max(prof, 0.0), 1.6);
+    float intensity = uDiskBrightness * 3.2 * radial * beam_disp;
     intensity *= smoothstep(0.0, 0.035, x - 1.0);
+    // Density variations remain visible even where the slab is optically thick.
+    intensity *= mix(1.0, 0.45 + 1.0 * dens, clamp(uDiskTurbulence, 0.0, 1.0));
     return blackbody(t_obs) * intensity;
 }
 
@@ -463,8 +468,13 @@ void main() {
         }
 
         float h = uStepScale * max(r, 0.08);
-        // A slightly finer step while sweeping through the disk plane.
-        if (abs(ct) < 0.20) h *= 0.72;
+        // Resolve the emitting slab: near the plane the vertical scale height
+        // is much smaller than r, so the radial step alone is too coarse.
+        if (uDiskEnabled != 0) {
+            float zr = abs(ct) * r;
+            float hr = max(uDiskThickness * r, 1e-4);
+            if (zr < 4.0 * hr) h *= clamp(zr / (4.0 * hr), 0.12, 1.0);
+        }
 
         vec3 y = vec3(r, th, ph);
         vec3 k1 = geodesic_deriv(y, E, L, Q, a2);
@@ -510,8 +520,8 @@ void main() {
                               + rm * rm * sin(thm) * sin(thm)
                                 * (phn - ph) * (phn - ph));
                 float xi = L / E;
-                for (int j = 0; j < 4; ++j) {
-                    float t = (float(j) + 0.5) * 0.25;
+                for (int j = 0; j < 8; ++j) {
+                    float t = (float(j) + 0.5) * 0.125;
                     float rs = mix(r, rn, t);
                     float ths = mix(th, thn, t);
                     float phs = mix(ph, phn, t);
@@ -523,7 +533,7 @@ void main() {
                     vec3 em = disk_color(rs, phs, xi, dens);
                     float vert = exp(-(zs * zs) / (0.55 * hs * 0.55 * hs));
                     float dtau = dens * vert * uDiskOpacity * 9.0
-                               * (ds * 0.25) / hs;
+                               * (ds * 0.125) / hs;
                     float a = 1.0 - exp(-dtau);
                     disk_col += trans * em * a;
                     trans *= 1.0 - a;
