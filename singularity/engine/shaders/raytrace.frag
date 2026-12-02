@@ -229,7 +229,10 @@ float disk_density(float r, float phi) {
     // --- procedural turbulence, periodic in azimuth -----------------------
     float omega = orbital_omega(r);
     float phase = phi - omega * uDiskTime;
-    vec3 q = vec3(cos(phase), sin(phase), 0.42 * log(r)) * 7.0;
+    // Sample the noise at a fixed *physical* scale, so the inner disk resolves
+    // into fine sheared filaments instead of one smooth swirl per quadrant.
+    vec3 q = vec3(cos(phase), sin(phase), 0.0) * (0.62 * r)
+           + vec3(0.0, 0.0, 0.45 * r);
     vec3 warp = vec3(
         fbm(q * 0.7 + vec3(2.3, 7.1, 1.9), 3),
         fbm(q * 0.7 + vec3(9.4, 3.3, 5.2), 3),
@@ -238,7 +241,7 @@ float disk_density(float r, float phi) {
     float n = fbm(q + 1.35 * warp, uNoiseOctaves);
     float fine = fbm(q * 3.1 + vec3(4.0), min(uNoiseOctaves, 4));
     float spiral = sin(2.0 * phase - 8.0 * log(r) + 1.2);
-    float turbulence = (0.12 + 2.10 * n * n) * (0.66 + 0.34 * fine);
+    float turbulence = (0.10 + 3.20 * n * n * n) * (0.52 + 0.48 * fine);
     turbulence *= 0.80 + 0.34 * spiral * (0.3 + 0.7 * uDiskTurbulence);
     float dens = mix(1.0, turbulence, clamp(uDiskTurbulence, 0.0, 1.0));
 
@@ -272,9 +275,9 @@ vec3 disk_color(float r, float phi, float xi, out float dens) {
     // g^4 is exact; the display compression below only controls how much of
     // the enormous dynamic range survives an 8-bit frame.
     float beam = pow(g, 4.0);
-    float beam_disp = beam / (1.0 + 0.085 * beam);
+    float beam_disp = beam / (1.0 + 0.30 * beam);
     float radial = pow(max(prof, 0.0), 1.6);
-    float intensity = uDiskBrightness * 1.7 * radial * beam_disp;
+    float intensity = uDiskBrightness * 0.85 * radial * beam_disp;
     intensity *= smoothstep(0.0, 0.035, x - 1.0);
     // Density variations remain visible even where the slab is optically thick.
     float turb = mix(1.0, 0.28 + 1.65 * dens, clamp(uDiskTurbulence, 0.0, 1.0));
