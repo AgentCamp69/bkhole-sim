@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "singularity-black-hole"
+version = "1.0.0"
+description = "SINGULARITY — a real-time, general-relativistic black hole simulator in Python"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [{ name = "SINGULARITY contributors" }]
+keywords = ["black hole", "general relativity", "ray tracing", "opengl", "visualization"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: GPU :: NVIDIA CUDA",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = [
+    "numpy>=1.26",
+    "moderngl>=5.10",
+    "PySide6>=6.6",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "scipy>=1.11",
+]
+
+[project.scripts]
+singularity = "singularity.app:main"
+
+[project.urls]
+Homepage = "https://github.com/AgentCamp69/bkhole-sim"
+Issues = "https://github.com/AgentCamp69/bkhole-sim/issues"
+
+[tool.setuptools.packages.find]
+include = ["singularity*"]
+
+[tool.setuptools.package-data]
+singularity = ["engine/shaders/*.vert", "engine/shaders/*.frag", "assets/fonts/*.ttf", "assets/fonts/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
