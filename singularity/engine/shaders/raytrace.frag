@@ -44,6 +44,7 @@ uniform float uDiskOpacity;
 uniform float uDiskGlow;
 uniform float uDiskThickness;  // scale height H/r
 uniform float uDiskTime;
+uniform float uDiskTwist;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
 
@@ -228,22 +229,26 @@ float disk_density(float r, float phi) {
 
     // --- procedural turbulence, periodic in azimuth -----------------------
     float omega = orbital_omega(r);
-    float phase = phi - omega * uDiskTime;
+    float tw = uDiskTwist;
+    float phase = phi - omega * uDiskTime * (1.0 + tw);
     // Sample the noise at a fixed *physical* scale, so the inner disk resolves
     // into fine sheared filaments instead of one smooth swirl per quadrant.
     // Differential rotation stretches turbulent cells into azimuthal streaks:
     // long in phi, tight in r.  A second, isotropic octave set adds grain.
     vec3 q = vec3(cos(phase), sin(phase), 0.0) * (0.115 * r)
            + vec3(0.0, 0.0, 1.05 * r);
+    // Apply twist: rotate the noise pattern around the z-axis
+    float c = cos(tw * PI * 2.0);
+    float s = sin(tw * PI * 2.0);
+    vec3 q_twisted = vec3(q.x * c - q.y * s, q.x * s + q.y * c, q.z);
     vec3 warp = vec3(
-        fbm(q * 0.7 + vec3(2.3, 7.1, 1.9), 3),
-        fbm(q * 0.7 + vec3(9.4, 3.3, 5.2), 3),
-        fbm(q * 0.7 + vec3(6.6, 0.4, 8.8), 3)
+        fbm(q_twisted * 0.7 + vec3(2.3, 7.1, 1.9), 3),
+        fbm(q_twisted * 0.7 + vec3(9.4, 3.3, 5.2), 3),
+        fbm(q_twisted * 0.7 + vec3(6.6, 0.4, 8.8), 3)
     );
     float n = fbm(q + 1.35 * warp, uNoiseOctaves);
-    float fine = fbm(q * 3.1 + vec3(4.0), min(uNoiseOctaves, 4));
-    vec3 gq = vec3(cos(phase), sin(phase), 0.0) * (1.35 * r)
-            + vec3(0.0, 0.0, 1.35 * r);
+    float fine = fbm(q_twisted * 3.1 + vec3(4.0), min(uNoiseOctaves, 4));
+    vec3 gq = q_twisted;
     float grain = fbm(gq, min(uNoiseOctaves, 4));
     float spiral = sin(2.0 * phase - 8.0 * log(r) + 1.2);
     float turbulence = (0.10 + 3.20 * n * n * n) * (0.52 + 0.48 * fine);

@@ -147,6 +147,7 @@ class DiskSettings:
     glow: float = 0.45
     time_scale: float = 1.0
     prograde: bool = True
+    twist: float = 0.0  # azimuthal twist of turbulence pattern [0, 1]
 
     def validate(self) -> None:
         if self.outer_radius <= 0:
@@ -161,6 +162,8 @@ class DiskSettings:
             raise ValueError("disk intensities cannot be negative")
         if not 0.004 <= self.thickness <= 0.5:
             raise ValueError("disk thickness must be in [0.004, 0.5]")
+        if not 0.0 <= self.twist <= 1.0:
+            raise ValueError("disk twist must be in [0.0, 1.0]")
 
 
 @dataclass
