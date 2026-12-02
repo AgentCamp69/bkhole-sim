@@ -50,6 +50,7 @@ uniform float uDiskRotationSpeed;
 uniform float uDiskAsymmetry;
 uniform float uDiskRadialShear;
 uniform float uDiskConvectionSpeed;
+uniform float uDiskMagnetization;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
@@ -266,6 +267,9 @@ float disk_density(float r, float phi) {
     float spiral = sin(2.0 * phase - 8.0 * log(r) + 1.2);
     float turbulence = (0.10 + 3.20 * n * n * n) * (0.52 + 0.48 * fine);
     turbulence *= 0.58 + 0.84 * grain;
+    // Magnetization scales turbulence structure
+    float magn = uDiskMagnetization;
+    turbulence *= mix(1.0, magn, uDiskDetail);
     turbulence *= 0.80 + 0.34 * spiral * (0.3 + 0.7 * uDiskTurbulence);
     float dens = mix(1.0, turbulence, clamp(uDiskTurbulence, 0.0, 1.0));
 
