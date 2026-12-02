@@ -56,6 +56,7 @@ uniform float uDiskColorTempOffset;
 uniform float uDiskWindSpeed;
 uniform float uDiskJetCollimation;
 uniform float uDiskInnerDiskColorOffset;
+uniform float uDiskSolidity;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
@@ -278,9 +279,13 @@ float disk_density(float r, float phi) {
     turbulence *= 0.80 + 0.34 * spiral * (0.3 + 0.7 * uDiskTurbulence);
     float dens = mix(1.0, turbulence, clamp(uDiskTurbulence, 0.0, 1.0));
 
-    // Soft edges.
-    dens *= smoothstep(0.0, 0.10, x - 1.0);
-    dens *= 1.0 - smoothstep(0.88, 1.0, r / uDiskOuter);
+    // Soft edges with sharpness and solidity control.
+    // sharpness > 1 sharpens the edge, < 1 softens it.
+    // solidity > 1 increases optical depth (dimmer, more obscured center)
+    float sharp = uDiskSharpness;
+    float solid = uDiskSolidity;
+    dens *= smoothstep(0.0, 0.10 / sharp, x - 1.0);
+    dens *= 1.0 - solid * smoothstep(0.88 / sharp, 1.0, r / uDiskOuter);
     return max(dens, 0.0);
 }
 
