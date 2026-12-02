@@ -157,6 +157,7 @@ class DiskSettings:
     magnetization: float = 1.0  # magnetic field ordering [0=random, 1=ordered, <1=weaker]
     frame_dragging: float = 1.0  # science overlay frame dragging intensity [0=off, 1=standard, >1=enhanced]
     color_temperature_offset: float = 0.0  # temperature offset [K], positive=hotter, negative=cooler
+    wind_speed: float = 0.0  # disk wind speed [0=none, >0=outflow]
 
     def validate(self) -> None:
         if self.outer_radius <= 0:
@@ -191,6 +192,8 @@ class DiskSettings:
             raise ValueError("disk frame_dragging must be in [0.1, 3.0]")
         if not -50.0 <= self.color_temperature_offset <= 50.0:
             raise ValueError("disk color_temperature_offset must be in [-50, 50]")
+        if not -3.0 <= self.wind_speed <= 3.0:
+            raise ValueError("disk wind_speed must be in [-3.0, 3.0]")
 
 
 @dataclass

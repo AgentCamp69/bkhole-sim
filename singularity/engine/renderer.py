@@ -269,6 +269,7 @@ class Renderer:
         self._uniform(p, "uDiskMagnetization", float(disk.magnetization))
         self._uniform(p, "uDiskFrameDragging", float(disk.frame_dragging))
         self._uniform(p, "uDiskColorTempOffset", float(disk.color_temperature_offset))
+        self._uniform(p, "uDiskWindSpeed", float(disk.wind_speed))
 
         sky = config.sky
         self._uniform(p, "uSkyEnabled", 1 if sky.enabled else 0)
