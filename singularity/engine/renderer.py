@@ -270,6 +270,7 @@ class Renderer:
         self._uniform(p, "uDiskFrameDragging", float(disk.frame_dragging))
         self._uniform(p, "uDiskColorTempOffset", float(disk.color_temperature_offset))
         self._uniform(p, "uDiskWindSpeed", float(disk.wind_speed))
+        self._uniform(p, "uDiskJetCollimation", float(disk.jet_collimation))
 
         sky = config.sky
         self._uniform(p, "uSkyEnabled", 1 if sky.enabled else 0)

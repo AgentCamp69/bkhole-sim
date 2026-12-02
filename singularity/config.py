@@ -158,6 +158,7 @@ class DiskSettings:
     frame_dragging: float = 1.0  # science overlay frame dragging intensity [0=off, 1=standard, >1=enhanced]
     color_temperature_offset: float = 0.0  # temperature offset [K], positive=hotter, negative=cooler
     wind_speed: float = 0.0  # disk wind speed [0=none, >0=outflow]
+    jet_collimation: float = 1.0  # jet collimation degree [1=standard, >1=more collimated, 0=wide]
 
     def validate(self) -> None:
         if self.outer_radius <= 0:
@@ -194,6 +195,8 @@ class DiskSettings:
             raise ValueError("disk color_temperature_offset must be in [-50, 50]")
         if not -3.0 <= self.wind_speed <= 3.0:
             raise ValueError("disk wind_speed must be in [-3.0, 3.0]")
+        if not 0.01 <= self.jet_collimation <= 5.0:
+            raise ValueError("disk jet_collimation must be in [0.01, 5.0]")
 
 
 @dataclass

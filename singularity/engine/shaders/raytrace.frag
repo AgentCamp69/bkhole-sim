@@ -54,6 +54,7 @@ uniform float uDiskMagnetization;
 uniform float uDiskFrameDragging;
 uniform float uDiskColorTempOffset;
 uniform float uDiskWindSpeed;
+uniform float uDiskJetCollimation;
 uniform float uDiskDetail;
 uniform int   uPrograde;
 uniform int   uNoiseOctaves;
