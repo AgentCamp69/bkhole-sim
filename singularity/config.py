@@ -164,6 +164,9 @@ class DiskSettings:
     edge_brightness: float = 1.0  # disk edge brightness [0=faint, 1=standard, >1=enhanced]
     center_darkening: float = 1.0  # center darkening [1=standard, >1=darker center, <1=brighter center]
     spiral_arm: float = 1.0  # spiral arm prominence [1=standard, >1=more pronounced, 0=none]
+    edge_brightness: float = 1.0  # disk edge brightness [0=faint, 1=standard, >1=enhanced]
+    center_darkening: float = 1.0  # center darkening [1=standard, >1=darker center, <1=brighter center]
+    spiral_arm: float = 1.0  # spiral arm prominence [1=standard, >1=more pronounced, 0=none]
     solidity: float = 1.0  # disk solidity [0=transparent, 1=opaque, >1=overlapping]
     edge_brightness: float = 1.0  # disk edge brightness [0=faint, 1=standard, >1=enhanced]
     center_darkening: float = 1.0  # center darkening [1=standard, >1=darker center, <1=brighter center]
@@ -210,6 +213,8 @@ class DiskSettings:
             raise ValueError("disk inner_disk_color_offset must be in [-10, 10]")
         if not 0.01 <= self.solidity <= 2.0:
             raise ValueError("disk solidity must be in [0.01, 2.0]")
+        if not 0.0 <= self.edge_brightness <= 3.0:
+            raise ValueError("disk edge_brightness must be in [0.0, 3.0]")
 
 
 @dataclass
