@@ -328,6 +328,21 @@ float polar_potential(float th, float E, float L, float Q, float a2) {
     return Q + ct * ct * (a2 * E * E - Ls * Ls);
 }
 
+// Roots of Theta(theta) = 0 in u = cos^2(theta).  The allowed polar range
+// lies between them; a null ray reflects at each turning point.
+vec2 polar_turns(float E, float L, float Q, float a2) {
+    float A = -a2 * E * E;
+    float B = a2 * E * E - Q - L * L;
+    float C = Q;
+    if (abs(A) < 1e-7) {
+        return vec2(clamp(C / max(Q + L * L, 1e-9), 0.0, 1.0), -1.0);
+    }
+    float disc = B * B - 4.0 * A * C;
+    if (disc < 0.0) return vec2(-1.0);
+    float s = sqrt(disc);
+    return vec2((-B + s) / (2.0 * A), (-B - s) / (2.0 * A));
+}
+
 vec3 geodesic_deriv(vec3 y, float E, float L, float Q, float a2) {
     float r = y.x;
     float th = y.y;
@@ -414,7 +429,38 @@ void main() {
         float R = radial_potential(r, E, L, Q, a2);
         float T = polar_potential(th, E, L, Q, a2);
         if (R < 0.0) { sr = -sr; R = 0.0; }
-        if (T < 0.0) { sth = -sth; T = 0.0; }
+        if (T < 0.0) {
+            // We stepped across a polar turning point.  Snap back to the
+            // nearest root and reverse; simply flipping the sign here would
+            // leave the ray stuck where sqrt(Theta) = 0.
+            vec2 tu = polar_turns(E, L, Q, a2);
+            float u = ct * ct;
+            float best = -1.0;
+            if (tu.x >= 0.0 && tu.x <= 1.0) best = tu.x;
+            if (tu.y >= 0.0 && tu.y <= 1.0
+                && (best < 0.0 || abs(tu.y - u) < abs(best - u))) best = tu.y;
+            if (best >= 0.0) {
+                float tt = acos(clamp(sqrt(best), 0.0, 1.0));
+                if (th > HALF_PI) tt = PI - tt;
+                th = tt + (th < HALF_PI ? 0.002 : -0.002);
+                sth = (th < HALF_PI) ? 1.0 : -1.0;
+                ct = cos(th);
+                T = 0.0;
+            } else if (th < HALF_PI) {
+                // No turning point before the pole: pass through it.
+                th = 0.002;
+                ph += PI;
+                sth = 1.0;
+                ct = cos(th);
+                T = 0.0;
+            } else {
+                th = PI - 0.002;
+                ph += PI;
+                sth = -1.0;
+                ct = cos(th);
+                T = 0.0;
+            }
+        }
 
         float h = uStepScale * max(r, 0.08);
         // A slightly finer step while sweeping through the disk plane.
