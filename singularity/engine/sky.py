@@ -53,23 +53,23 @@ def generate_star_texture(
     # A dense faint population plus a sparse bright one.  Uniform on the
     # sphere, then projected to equirectangular pixels.
     for count, mag_lo, mag_hi, sigma_lo, sigma_hi in (
-        (5200, 0.05, 0.22, 1.8, 2.6),
-        (900, 0.3, 1.2, 2.2, 3.0),
-        (50, 2.0, 6.0, 2.6, 3.8),
+        (26000, 0.020, 0.110, 0.50, 0.72),
+        (3200, 0.18, 0.95, 0.62, 0.88),
+        (90, 2.0, 9.0, 0.80, 1.15),
     ):
         z = rng.uniform(-1.0, 1.0, count)
         phi = rng.uniform(-np.pi, np.pi, count)
         x = (phi / (2.0 * np.pi) + 0.5) * width
         y = np.arccos(np.clip(z, -1.0, 1.0)) / np.pi * height
-        amplitude = rng.uniform(mag_lo, mag_hi, count) ** 1.6
-        amplitude *= rng.lognormal(0.0, 0.45, count)
+        amplitude = rng.uniform(mag_lo, mag_hi, count)
+        amplitude *= rng.lognormal(0.0, 0.35, count)
         temperature = rng.uniform(2600.0, 15000.0, count)
         colours = np.array([blackbody_linear_rgb(float(t)) for t in temperature])
         sigma = rng.uniform(sigma_lo, sigma_hi, count)
         _splat(image, x, y, amplitude, colours, sigma)
 
     # A faint unresolved background keeps the sky from looking empty.
-    count = 18000
+    count = 40000
     z = rng.uniform(-1.0, 1.0, count)
     phi = rng.uniform(-np.pi, np.pi, count)
     x = (phi / (2.0 * np.pi) + 0.5) * width
@@ -78,9 +78,9 @@ def generate_star_texture(
         image,
         x,
         y,
-        rng.uniform(0.008, 0.025, count),
+        rng.uniform(0.003, 0.012, count),
         np.array([[0.72, 0.80, 1.0]] * count),
-        np.full(count, 1.6),
+        np.full(count, 0.55),
     )
 
     return image
