@@ -79,6 +79,19 @@ QUALITY_PRESETS: dict[str, QualityPreset] = {
         fxaa=True,
         description="Native resolution with a long geodesic budget.",
     ),
+    "performance": QualityPreset(
+        key="performance",
+        label="Performance",
+        render_scale=0.85,
+        supersample=1.0,
+        max_steps=300,
+        step_scale=0.04,
+        escape_radius=90.0,
+        noise_octaves=3,
+        bloom_levels=4,
+        fxaa=True,
+        description="Optimized for real-time performance at 60 FPS.",
+    ),
     "ultra": QualityPreset(
         key="ultra",
         label="Ultra",
@@ -243,6 +256,8 @@ class CameraSettings:
     pitch: float = 0.0
     auto_orbit: bool = False
     orbit_speed: float = 0.9  # degrees per second
+    fly_mode: bool = False
+    fly_speed: float = 0.5
 
     def validate(self) -> None:
         if self.distance <= 3.5:

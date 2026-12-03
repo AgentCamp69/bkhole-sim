@@ -293,6 +293,107 @@ class TargetPanel(ConfigPanel):
             return
         self._config.disk.thickness = value
         self._touch()
+    def _twist_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.twist = value
+        self._touch()
+
+    def _detail_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.detail = value
+        self._touch()
+
+    def _sharpness_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.sharpness = value
+        self._touch()
+
+    def _rotation_speed_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.rotation_speed = value
+        self._touch()
+
+    def _asymmetry_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.asymmetry = value
+        self._touch()
+
+    def _radshear_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.radial_shear = value
+        self._touch()
+
+    def _convection_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.convection_speed = value
+        self._touch()
+
+    def _magnetization_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.magnetization = value
+        self._touch()
+
+    def _framedrag_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.frame_dragging = value
+        self._touch()
+
+    def _coloffset_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.color_temperature_offset = value
+        self._touch()
+
+    def _windspeed_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.wind_speed = value
+        self._touch()
+
+    def _jetcoll_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.jet_collimation = value
+        self._touch()
+
+    def _innercolor_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.inner_disk_color_offset = value
+        self._touch()
+
+    def _solidity_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.solidity = value
+        self._touch()
+
+    def _edgebright_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.edge_brightness = value
+        self._touch()
+
+    def _centerdark_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.center_darkening = value
+        self._touch()
+
+    def _spiralarm_changed(self, value: float) -> None:
+        if self._updating:
+            return
+        self._config.disk.spiral_arm = value
+        self._touch()
 
 
 class CameraPanel(ConfigPanel):

@@ -164,6 +164,22 @@ class GLViewport(QOpenGLWidget):
                     self.config.camera.azimuth + self.config.camera.orbit_speed * dt
                 ) % 360.0
         self._sync_camera()
+
+        # Fly mode: first-person camera controls
+        if self.config.camera.fly_mode:
+            dt = min(dt, 0.1)
+            speed = self.config.camera.fly_speed * dt
+            # Get current orientation
+            yaw = math.radians(self.config.camera.yaw)
+            pitch = math.radians(self.config.camera.pitch)
+            # Forward direction
+            forward = np.array([math.cos(yaw) * math.cos(pitch) - math.sin(pitch), math.sin(yaw) * math.cos(pitch), 0.0])
+            right = np.array([-math.sin(yaw), math.cos(yaw), 0.0])
+            up = np.cross(forward, right)
+            # Apply thrust from accumulated values
+            self.config.camera.distance -= self.config.camera.fly_forward * speed
+            # Keep distance reasonable
+            self.config.camera.distance = max(3.5, min(200, self.config.camera.distance))
         if self.isVisible():
             self.update()
 
