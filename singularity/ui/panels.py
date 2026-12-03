@@ -120,6 +120,75 @@ class TargetPanel(ConfigPanel):
         self.thickness.valueChanged.connect(self._thickness_changed)
         self.add(self.thickness)
 
+        # Disk parameter sliders
+        self.twist = ParamSlider("Twist", 0.0, 1.0, config.disk.twist, decimals=2)
+        self.twist.valueChanged.connect(self._twist_changed)
+        self.add(self.twist)
+
+        self.detail = ParamSlider("Detail", 0.0, 1.0, config.disk.detail, decimals=2)
+        self.detail.valueChanged.connect(self._detail_changed)
+        self.add(self.detail)
+
+        self.sharpness = ParamSlider("Sharpness", 1.0, 10.0, config.disk.sharpness, decimals=1)
+        self.sharpness.valueChanged.connect(self._sharpness_changed)
+        self.add(self.sharpness)
+
+        self.rotation_speed = ParamSlider("Rotation speed", 0.5, 3.0, config.disk.rotation_speed, decimals=1)
+        self.rotation_speed.valueChanged.connect(self._rotation_speed_changed)
+        self.add(self.rotation_speed)
+
+        self.asymmetry = ParamSlider("Asymmetry", 1.0, 3.0, config.disk.asymmetry, decimals=1)
+        self.asymmetry.valueChanged.connect(self._asymmetry_changed)
+        self.add(self.asymmetry)
+
+        self.radshear = ParamSlider("Radial shear", 0.1, 3.0, config.disk.radial_shear, decimals=1)
+        self.radshear.valueChanged.connect(self._radshear_changed)
+        self.add(self.radshear)
+
+        self.convection = ParamSlider("Convection speed", -3.0, 3.0, config.disk.convection_speed, decimals=1)
+        self.convection.valueChanged.connect(self._convection_changed)
+        self.add(self.convection)
+
+        self.magnetization = ParamSlider("Magnetization", 0.0, 2.0, config.disk.magnetization, decimals=1)
+        self.magnetization.valueChanged.connect(self._magnetization_changed)
+        self.add(self.magnetization)
+
+        self.framedrag = ParamSlider("Frame dragging", 0.1, 3.0, config.disk.frame_dragging, decimals=1)
+        self.framedrag.valueChanged.connect(self._framedrag_changed)
+        self.add(self.framedrag)
+
+        self.coloffset = ParamSlider("Temp offset", -50, 50, config.disk.color_temperature_offset, decimals=0)
+        self.coloffset.valueChanged.connect(self._coloffset_changed)
+        self.add(self.coloffset)
+
+        self.windspeed = ParamSlider("Wind speed", -3.0, 3.0, config.disk.wind_speed, decimals=1)
+        self.windspeed.valueChanged.connect(self._windspeed_changed)
+        self.add(self.windspeed)
+
+        self.jetcoll = ParamSlider("Jet collimation", 0.01, 5.0, config.disk.jet_collimation, decimals=2)
+        self.jetcoll.valueChanged.connect(self._jetcoll_changed)
+        self.add(self.jetcoll)
+
+        self.innercolor = ParamSlider("Inner color offset", -10, 10, config.disk.inner_disk_color_offset, decimals=1)
+        self.innercolor.valueChanged.connect(self._innercolor_changed)
+        self.add(self.innercolor)
+
+        self.solidity = ParamSlider("Solidity", 0.01, 2.0, config.disk.solidity, decimals=2)
+        self.solidity.valueChanged.connect(self._solidity_changed)
+        self.add(self.solidity)
+
+        self.edgebright = ParamSlider("Edge brightness", 0.0, 3.0, config.disk.edge_brightness, decimals=1)
+        self.edgebright.valueChanged.connect(self._edgebright_changed)
+        self.add(self.edgebright)
+
+        self.centerdark = ParamSlider("Center darkening", 0.1, 3.0, config.disk.center_darkening, decimals=1)
+        self.centerdark.valueChanged.connect(self._centerdark_changed)
+        self.add(self.centerdark)
+
+        self.spiralarm = ParamSlider("Spiral arm", 0.1, 3.0, config.disk.spiral_arm, decimals=1)
+        self.spiralarm.valueChanged.connect(self._spiralarm_changed)
+        self.add(self.spiralarm)
+
         self.refresh()
 
     # -- updates ----------------------------------------------------------
