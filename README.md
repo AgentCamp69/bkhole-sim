@@ -7,7 +7,7 @@
 
 ## 🌀 Black Hole Simulator
 a
-
+a
 A real-time black hole accretion disk simulator based on [Event Horizon Telescope](https://eventhorizontelescope.org/) observations and general relativity simulations.
 
 ![sgr_a* render](renders/check_sgr_a.png)
